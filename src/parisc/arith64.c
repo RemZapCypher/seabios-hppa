@@ -270,4 +270,79 @@ arith64_u64 __VISIBLE __umoddi3(arith64_u64 a, arith64_u64 b)
     __divmoddi4(a, b, &r);
     return r;
 }
-#endif /* !defined(__LP64__) */
+
+#else /* defined(__LP64__) */
+
+/*
+ * 64-bit firmware: libgcc's DImode multiply and divide helpers use the FPU
+ * (xmpyu).  PDC calls may come from an OS which has the FPU disabled in
+ * CCR (OpenBSD does), and then the first 64-bit multiplication in PDC code
+ * raises an assist emulation trap into the OS.  Provide integer-only
+ * versions so that PDC never touches the FPU.
+ */
+# define __VISIBLE __attribute__((externally_visible))
+
+static unsigned long arith64_udivmod(unsigned long a, unsigned long b,
+                                     unsigned long *rem)
+{
+    unsigned long q = 0, r = 0;
+    int i;
+
+    if (b == 0) {
+        volatile char x = 0;
+        x = 1 / x;                      /* force an exception */
+    }
+    for (i = 63; i >= 0; i--) {
+        r = (r << 1) | ((a >> i) & 1);
+        if (r >= b) {
+            r -= b;
+            q |= 1UL << i;
+        }
+    }
+    if (rem)
+        *rem = r;
+    return q;
+}
+
+unsigned long __VISIBLE __muldi3(unsigned long a, unsigned long b)
+{
+    unsigned long r = 0;
+
+    while (b) {
+        if (b & 1)
+            r += a;
+        a <<= 1;
+        b >>= 1;
+    }
+    return r;
+}
+
+unsigned long __VISIBLE __udivdi3(unsigned long a, unsigned long b)
+{
+    return arith64_udivmod(a, b, (void *)0);
+}
+
+unsigned long __VISIBLE __umoddi3(unsigned long a, unsigned long b)
+{
+    unsigned long r;
+
+    arith64_udivmod(a, b, &r);
+    return r;
+}
+
+long __VISIBLE __divdi3(long a, long b)
+{
+    unsigned long q = arith64_udivmod(a < 0 ? -(unsigned long)a : a,
+                                      b < 0 ? -(unsigned long)b : b, (void *)0);
+    return (a < 0) != (b < 0) ? -(long)q : (long)q;
+}
+
+long __VISIBLE __moddi3(long a, long b)
+{
+    unsigned long r;
+
+    arith64_udivmod(a < 0 ? -(unsigned long)a : a,
+                    b < 0 ? -(unsigned long)b : b, &r);
+    return a < 0 ? -(long)r : (long)r;
+}
+#endif /* defined(__LP64__) */
