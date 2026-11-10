@@ -2672,6 +2672,9 @@ static void iosapic_table_setup(void)
         /* On the A400 INTB..INTD are rotated to the following inputs. */
         if (is_a400_machine() && pci->irq)
             iosapic_intin = (slot + pci->irq - 1) & (ELROY_IRQS - 1);
+        /* C3700: SuperIO slot 14 on input 0, slot 0 takes input 6 */
+        else if (slot == 14 || slot == 0)
+            iosapic_intin = slot ? 0 : 14 & (ELROY_IRQS - 1);
         *p++ = (irq_devno << 24) | (bus_id << 16) | (0 << 8) | (iosapic_intin << 0);
         *p++ = IOSAPIC_HPA >> 32;
         *p++ = (u32) IOSAPIC_HPA;

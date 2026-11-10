@@ -553,11 +553,26 @@ static void dino_mem_addr_setup(struct pci_device *dev, void *arg)
     pci_io_low_end = 0xa000;
 }
 
+/*
+ * The IOSAPIC input that Elroy raises for this device: the slot number,
+ * with INTB..INTD rotated to the following inputs on the A400.  This must
+ * match the IRT built by iosapic_table_setup(), and is what OSes which use
+ * the Interrupt Line register (OpenBSD, NetBSD) program into the IOSAPIC.
+ */
 static int astro_pci_slot_get_irq(struct pci_device *pci, int pin)
 {
-    int bus = pci_bdf_to_bus(pci->bdf);
     int slot = pci_bdf_to_dev(pci->bdf);
-    return (bus + 1) * 4 + (slot & 0x03);
+
+    if (is_a400_machine() && pin)
+        return (slot + pin - 1) & 7;
+    /*
+     * C3700: the NS87560 SuperIO in slot 14 is wired to input 0, as on the
+     * real machine; slot 0 takes the input slot 14 would otherwise have.
+     * Must match iosapic_table_setup() and QEMU's elroy_pci_map_irq().
+     */
+    if (slot == 14 || slot == 0)
+        return slot ? 0 : 14 & 7;
+    return slot & 7;
 }
 
 static void astro_mem_addr_setup(struct pci_device *dev, void *arg)
