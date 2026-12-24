@@ -4022,6 +4022,14 @@ static void find_serial_pci_card(void)
         pdev++;
     pdev->pci_addr = pmem;
 
+    /*
+     * The SuperIO UARTs sit one level below the PCI function: HP-UX
+     * attaches serial port 1 at <slot>/1/1 (asio0) and binds /dev/console
+     * by this path, so a path ending at the function leaves it unbound.
+     */
+    if (PCI_is_HPPA_SUPERIO(pci))
+        pdev->mod_path->layers[0] = 1;
+
     mem_cons_boot.hpa = pdev->hpa;
     mem_kbd_boot.hpa = pdev->hpa;
     mem_kbd_sti_boot.hpa = pdev->hpa;
