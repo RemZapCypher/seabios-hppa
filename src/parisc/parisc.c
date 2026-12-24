@@ -903,8 +903,18 @@ static int keep_add_generic_devices(void)
         case HPHW_FIO:          /* Serial & UART devices */
         case HPHW_BA:           /* Core Bus adapter (LASI) */
         case HPHW_IOA:          /* Runway port */
-        case HPHW_BRIDGE:       /* Elroy/Dino PCI bridge */
             /* nothing */
+            break;
+        case HPHW_BRIDGE:       /* Elroy/Dino PCI bridge */
+            /*
+             * Boot I/O behind Elroy supports the block-addressed IODC calls
+             * (ENTRY_IO_BBLOCK_IN/OUT).  HP-UX reads this from the IODC of
+             * the LBA above the boot disk; without it, lvlnboot refuses swap
+             * and dump areas beyond 4 GB ("beyond the IODC max address").
+             */
+            if (dev->iodc->hversion_model == 0x78)  /* Elroy */
+                dev->iodc->features |= 0x01;
+            break;
 	}
 	dev++;
     }
